@@ -1,0 +1,229 @@
+{
+  "name": "Dawa - WhatsApp Dose Reminders",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Dawa — WhatsApp dose reminders\n\n**Setup (once):**\n1. Create n8n credentials → 'Twilio API' (Account SID + Auth Token) — or use HTTP Basic Auth on the two Twilio nodes\n2. Replace placeholders in the 'Config' node:\n   - SUPABASE_URL (https://<project>.supabase.co)\n   - SUPABASE_SERVICE_KEY (service_role key)\n   - TWILIO_WHATSAPP_FROM (sandbox: whatsapp:+14155238886)\n   - PATIENT_WHATSAPP_TO (your number: whatsapp:+961XXXXXXXX)\n3. Join the Twilio WhatsApp sandbox from your phone (send the join code)\n4. In Twilio sandbox settings, set 'WHEN A MESSAGE COMES IN' to this workflow's webhook URL (path: dawa-whatsapp-reply)\n5. Activate the workflow\n\n**Flow A (every minute):** find doses due now → send WhatsApp reminder → mark reminded\n**Flow B (webhook):** patient replies TOOK → mark dose taken → confirmation message",
+        "height": 420,
+        "width": 460
+      },
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "minutes", "minutesInterval": 1 }]
+        }
+      },
+      "name": "Every Minute",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 500]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "1", "name": "SUPABASE_URL", "value": "https://YOUR-PROJECT.supabase.co", "type": "string" },
+            { "id": "2", "name": "SUPABASE_SERVICE_KEY", "value": "YOUR-SERVICE-ROLE-KEY", "type": "string" },
+            { "id": "3", "name": "TWILIO_WHATSAPP_FROM", "value": "whatsapp:+14155238886", "type": "string" },
+            { "id": "4", "name": "PATIENT_WHATSAPP_TO", "value": "whatsapp:+961XXXXXXXX", "type": "string" }
+          ]
+        }
+      },
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [200, 500]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.SUPABASE_URL }}/rest/v1/doses?status=eq.upcoming&reminded=is.null&scheduled_at=lte.{{ new Date(Date.now() + 60000).toISOString() }}&select=id,scheduled_at,medications(name,strength,timing)",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $('Config').item.json.SUPABASE_SERVICE_KEY }}" },
+            { "name": "Authorization", "value": "=Bearer {{ $('Config').item.json.SUPABASE_SERVICE_KEY }}" }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Fetch Due Doses",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [400, 500]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "body",
+        "options": {}
+      },
+      "name": "Split Doses",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [600, 500]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.twilio.com/2010-04-01/Accounts/{{ $credentials.twilioApi.accountSid }}/Messages.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "twilioApi",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            { "name": "From", "value": "={{ $('Config').item.json.TWILIO_WHATSAPP_FROM }}" },
+            { "name": "To", "value": "={{ $('Config').item.json.PATIENT_WHATSAPP_TO }}" },
+            { "name": "Body", "value": "=💊 *Dawa reminder*\\n\\nTime to take *{{ $json.medications.name }} {{ $json.medications.strength }}*\\n🕐 Scheduled: {{ $json.scheduled_at.slice(11,16) }}\\n\\nReply *TOOK {{ $json.id.slice(0,8) }}* once taken ✅" }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Send WhatsApp Reminder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [800, 500]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $('Config').item.json.SUPABASE_URL }}/rest/v1/doses?id=eq.{{ $('Split Doses').item.json.id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $('Config').item.json.SUPABASE_SERVICE_KEY }}" },
+            { "name": "Authorization", "value": "=Bearer {{ $('Config').item.json.SUPABASE_SERVICE_KEY }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "jsonBody": "{ \"reminded\": true }",
+        "options": {}
+      },
+      "name": "Mark Reminded",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1000, 500]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "dawa-whatsapp-reply",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "name": "WhatsApp Reply Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 800]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": false },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ $json.body.Body }}",
+              "rightValue": "TOOK",
+              "operator": { "type": "string", "operation": "contains" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Is TOOK Reply?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [220, 800]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "dose_prefix",
+              "value": "={{ ($json.body.Body.match(/TOOK\\s+([a-f0-9]{8})/i) || [null, ''])[1] }}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "name": "Extract Dose ID",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [420, 780]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $('Config').item.json.SUPABASE_URL }}/rest/v1/doses?id=like.{{ $json.dose_prefix }}*&status=eq.upcoming",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $('Config').item.json.SUPABASE_SERVICE_KEY }}" },
+            { "name": "Authorization", "value": "=Bearer {{ $('Config').item.json.SUPABASE_SERVICE_KEY }}" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Prefer", "value": "return=representation" }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "jsonBody": "={ \"status\": \"taken\", \"taken_at\": \"{{ new Date().toISOString() }}\" }",
+        "options": {}
+      },
+      "name": "Mark Dose Taken",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [620, 780]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Message>✅ Recorded! Great job staying on track. 💚</Message></Response>",
+        "options": { "responseHeaders": { "entries": [{ "name": "Content-Type", "value": "text/xml" }] } }
+      },
+      "name": "Confirm to Patient",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [840, 780]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Message>I didn't understand that. Reply TOOK followed by the code in your reminder, e.g. TOOK a1b2c3d4</Message></Response>",
+        "options": { "responseHeaders": { "entries": [{ "name": "Content-Type", "value": "text/xml" }] } }
+      },
+      "name": "Help Message",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [440, 940]
+    }
+  ],
+  "connections": {
+    "Every Minute": { "main": [[{ "node": "Config", "type": "main", "index": 0 }]] },
+    "Config": { "main": [[{ "node": "Fetch Due Doses", "type": "main", "index": 0 }]] },
+    "Fetch Due Doses": { "main": [[{ "node": "Split Doses", "type": "main", "index": 0 }]] },
+    "Split Doses": { "main": [[{ "node": "Send WhatsApp Reminder", "type": "main", "index": 0 }]] },
+    "Send WhatsApp Reminder": { "main": [[{ "node": "Mark Reminded", "type": "main", "index": 0 }]] },
+    "WhatsApp Reply Webhook": { "main": [[{ "node": "Is TOOK Reply?", "type": "main", "index": 0 }]] },
+    "Is TOOK Reply?": {
+      "main": [
+        [{ "node": "Extract Dose ID", "type": "main", "index": 0 }],
+        [{ "node": "Help Message", "type": "main", "index": 0 }]
+      ]
+    },
+    "Extract Dose ID": { "main": [[{ "node": "Mark Dose Taken", "type": "main", "index": 0 }]] },
+    "Mark Dose Taken": { "main": [[{ "node": "Confirm to Patient", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "pinData": {}
+}

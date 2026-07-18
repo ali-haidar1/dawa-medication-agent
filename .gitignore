@@ -1,0 +1,43 @@
+# ─────────────────────────── secrets ───────────────────────────
+# Live API keys (Gemini, Groq) and Supabase credentials. Never commit.
+.env
+.env.*
+!.env.example
+app/.env.local
+app/server/.env
+KEYS.md
+
+# ──────────────────── real patient data (PHI) ────────────────────
+# THIS REPO IS PUBLIC. The prescription images are REAL photos of REAL patients'
+# prescriptions, carrying patient and doctor names, and the bilingual benchmark is 561
+# more medical images. Publishing them would expose identifiable medical information —
+# and git history keeps files forever, so a later delete does not undo it.
+# Keep them local. The pipeline is reproducible without them (see docs/OCR-TEST-LOG.md).
+assets/prescriptions/
+app/public/demo/
+
+# Vision captures + seeds derived from those photos: they embed doctor names,
+# specialties and dates transcribed from the paper.
+scripts/demo-captures.json
+scripts/dryrun-extractions*.json
+supabase/seed/demo-extractions.json
+supabase/seed/demo-extractions-upsert.sql
+supabase/seed/demo-state-snapshot.json
+
+# ─────────────────────────── build ───────────────────────────
+node_modules/
+dist/
+*.tsbuildinfo
+__pycache__/
+*.pyc
+
+# Generated dictionary seed chunks (rebuild: python scripts/gen_dictionary_seed.py)
+supabase/seed/dict_*.sql
+supabase/seed/drug-dictionary.json
+
+# ─────────────────────────── local noise ───────────────────────────
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/

@@ -1,0 +1,248 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --background: oklch(0.995 0.003 180);
+  --foreground: oklch(0.22 0.03 200);
+  --card: oklch(1 0 0);
+  /* Vivid emerald (2026-07-16, Ali: the muted teal read "dead"). Life comes from CHROMA,
+     not lightness — saturated green stays professional where a brighter one turns candy. */
+  --primary: oklch(0.64 0.145 166);
+  --primary-foreground: oklch(0.99 0.005 180);
+  --primary-soft: oklch(0.96 0.045 166);
+  --muted-foreground: oklch(0.52 0.015 210);
+  --border: oklch(0.93 0.006 190);
+  --destructive: oklch(0.62 0.22 25); /* red */
+  --amber: oklch(0.8 0.13 80); /* medium-confidence */
+  --clinic: oklch(0.58 0.16 300); /* purple, clinic treatments */
+
+  /* derived tints for banners / badges / buttons */
+  --destructive-soft: oklch(0.96 0.02 25);
+  --amber-soft: oklch(0.97 0.04 85);
+  --amber-strong: oklch(0.55 0.13 70); /* readable amber text on light bg */
+  --amber-btn: oklch(0.55 0.13 70);
+  --amber-btn-fg: oklch(0.99 0.005 80);
+  --clinic-soft: oklch(0.96 0.02 300);
+  --primary-strong: oklch(0.47 0.12 166); /* readable emerald text on light bg */
+}
+
+.dark {
+  --background: oklch(0.17 0.02 210);
+  --foreground: oklch(0.93 0.01 190);
+  --card: oklch(0.22 0.02 210);
+  --primary: oklch(0.72 0.145 166);
+  --primary-foreground: oklch(0.16 0.03 200);
+  --primary-soft: oklch(0.3 0.06 170);
+  --muted-foreground: oklch(0.68 0.02 210);
+  --border: oklch(0.31 0.02 210);
+  --destructive: oklch(0.68 0.19 25);
+  --amber: oklch(0.78 0.13 80);
+  --clinic: oklch(0.74 0.13 300);
+
+  --destructive-soft: oklch(0.28 0.06 25);
+  --amber-soft: oklch(0.3 0.06 85);
+  --amber-strong: oklch(0.82 0.12 80);
+  --amber-btn: oklch(0.75 0.13 80);
+  --amber-btn-fg: oklch(0.2 0.06 80);
+  --clinic-soft: oklch(0.3 0.06 300);
+  --primary-strong: oklch(0.82 0.13 166);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-strong: var(--primary-strong);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-amber: var(--amber);
+  --color-amber-soft: var(--amber-soft);
+  --color-amber-strong: var(--amber-strong);
+  --color-amber-btn: var(--amber-btn);
+  --color-amber-btn-fg: var(--amber-btn-fg);
+  --color-clinic: var(--clinic);
+  --color-clinic-soft: var(--clinic-soft);
+
+  /* Inter covers Latin; IBM Plex Sans Arabic covers Arabic glyphs. Both are neutral,
+     professional UI faces — the previous Nunito/Tajawal pairing read friendly-but-toylike. */
+  --font-sans: "Inter", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+
+  /* Weight discipline (design audit 2026-07-16): the UI had font-extrabold(800) on nearly
+     every string, so nothing had hierarchy and Nunito 800 looked inflated. Remapping the
+     tokens keeps every existing class but renders a calm two-weight system:
+     extrabold -> 650 (headings/numbers) · bold -> 600 (labels) · semibold -> 550. */
+  --font-weight-extrabold: 650;
+  --font-weight-bold: 600;
+  --font-weight-semibold: 550;
+}
+
+html {
+  font-family: var(--font-sans);
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+/* Elderly-friendly focus states: thick, high-contrast ring */
+:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+@keyframes fade-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-slide-in {
+  animation: fade-slide-in 0.35s ease-out both;
+}
+
+@keyframes gentle-bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(8px);
+  }
+}
+
+.animate-gentle-bounce {
+  animation: gentle-bounce 1.6s ease-in-out infinite;
+}
+
+@keyframes confetti-fall {
+  0% {
+    transform: translateY(-10vh) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(110vh) rotate(720deg);
+    opacity: 0.6;
+  }
+}
+
+.animate-confetti {
+  animation: confetti-fall linear both;
+}
+
+@keyframes pulse-soft {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.animate-pulse-soft {
+  animation: pulse-soft 1.4s ease-in-out infinite;
+}
+
+@keyframes typing-dot {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+.animate-typing-dot {
+  animation: typing-dot 1.2s ease-in-out infinite;
+}
+
+/* ---- motion pass (2026-07-16): every screen entrance + micro-interaction lives here ---- */
+
+/* Route change: content fades in and rises 4px (keyed by pathname in AppLayout). */
+.page-enter {
+  animation: fade-slide-in 0.3s ease-out both;
+}
+
+/* A dose card flipping to "taken": the card settles in and the check pops. */
+.dose-taken-enter {
+  animation: fade-slide-in 0.3s ease-out both;
+}
+
+@keyframes check-pop {
+  0% {
+    transform: scale(0.4);
+  }
+  65% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.check-pop {
+  animation: check-pop 0.35s ease-out both;
+}
+
+/* The raised calendar button. Design audit 2026-07-16: the gradient + pulsing glow read as
+   consumer-app bling; a flat brand surface with one soft shadow is the minimal statement. */
+.calendar-fab {
+  background: var(--primary);
+  box-shadow: 0 4px 14px oklch(0.64 0.145 166 / 0.4);
+}
+
+/* The logo's spark glints every few seconds (target set in Logo.tsx). */
+@keyframes spark-glint {
+  0%,
+  88%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  92% {
+    opacity: 0.35;
+    transform: scale(0.7);
+  }
+  96% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+}
+
+.spark-glint {
+  animation: spark-glint 7s ease-in-out infinite;
+  transform-origin: center;
+  transform-box: fill-box;
+}
+
+/* Accessibility + elderly users: all decorative motion off when the OS asks for it.
+   (Confetti/typing dots stay — they communicate state — but the ambient ones stop.) */
+@media (prefers-reduced-motion: reduce) {
+  .page-enter,
+  .dose-taken-enter,
+  .check-pop,
+  .spark-glint,
+  .animate-gentle-bounce {
+    animation: none;
+  }
+}

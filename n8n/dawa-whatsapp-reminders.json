@@ -1,0 +1,102 @@
+{
+  "name": "Dawa — WhatsApp dose reminders",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "id": "a1000000-0000-4000-8000-000000000001",
+      "name": "Every 5 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select d.id,\n       to_char(d.scheduled_at at time zone 'Asia/Beirut', 'HH24:MI') as dose_time,\n       coalesce(m.name, m.name_raw) as med_name,\n       coalesce(m.strength, '') as strength,\n       ns.whatsapp_number\nfrom doses d\njoin medications m on m.id = d.medication_id\ncross join notification_settings ns\nwhere ns.channel = 'whatsapp'\n  and ns.whatsapp_number is not null\n  and d.status = 'upcoming'\n  and d.notified_at is null\n  and d.scheduled_at <= now() + interval '5 minutes'\n  and d.scheduled_at >  now() - interval '10 minutes'\norder by d.scheduled_at",
+        "options": {}
+      },
+      "id": "a1000000-0000-4000-8000-000000000002",
+      "name": "Get due doses",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [220, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v20.0/YOUR_PHONE_NUMBER_ID/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ messaging_product: 'whatsapp', to: $json.whatsapp_number, type: 'text', text: { body: '💊 Dawa — time for your ' + $json.dose_time + ' dose: ' + $json.med_name + ($json.strength ? ' ' + $json.strength : '') + '\\n' + 'حان موعد جرعتك — ' + $json.med_name } }) }}",
+        "options": {}
+      },
+      "id": "a1000000-0000-4000-8000-000000000003",
+      "name": "Send WhatsApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 0]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "=update doses set notified_at = now() where id = '{{ $('Get due doses').item.json.id }}'::uuid",
+        "options": {}
+      },
+      "id": "a1000000-0000-4000-8000-000000000004",
+      "name": "Mark notified",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [660, 0]
+    }
+  ],
+  "connections": {
+    "Every 5 minutes": {
+      "main": [
+        [
+          {
+            "node": "Get due doses",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get due doses": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "Mark notified",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Beirut"
+  }
+}
